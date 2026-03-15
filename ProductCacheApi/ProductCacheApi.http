@@ -1,0 +1,16 @@
+@ProductCacheApi_HostAddress = https://localhost:7192/api
+
+GET {{ProductCacheApi_HostAddress}}/products
+Accept: application/json
+
+###
+
+GET {{ProductCacheApi_HostAddress}}/products/5
+Accept: application/json
+
+###
+
+DELETE {{ProductCacheApi_HostAddress}}/products/5
+Accept: application/json
+
+###

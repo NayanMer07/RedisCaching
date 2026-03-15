@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Redis Caching in .NET Core – Complete Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Outfit:wght@300;400;600;700;800&family=Lato:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red:        #E53E3E;
+    --red-light:  #FC8181;
+    --red-dark:   #C53030;
+    --redis:      #D63031;
+    --bg:         #0C0A0A;
+    --bg2:        #130F0F;
+    --bg3:        #1A1414;
+    --surface:    #1F1818;
+    --surface2:   #261E1E;
+    --border:     #2E2222;
+    --text:       #F0E8E8;
+    --muted:      #8A7070;
+    --green:      #48BB78;
+    --teal:       #38B2AC;
+    --orange:     #ED8936;
+    --yellow:     #F6E05E;
+    --blue:       #63B3ED;
+    --purple:     #B794F4;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Lato',sans-serif;font-size:15px;line-height:1.7;min-height:100vh}
+
+  /* ── HERO ───────────────────────────────── */
+  .hero{
+    background:linear-gradient(140deg,#080505 0%,#150A0A 55%,#0A0808 100%);
+    border-bottom:1px solid var(--border);
+    padding:56px 40px 48px;
+    position:relative;overflow:hidden;
+  }
+  .hero::before{content:'';position:absolute;top:-100px;right:-60px;width:500px;height:500px;
+    background:radial-gradient(circle,rgba(214,48,49,0.14) 0%,transparent 65%);pointer-events:none;}
+  .hero::after{content:'';position:absolute;bottom:-80px;left:40px;width:360px;height:360px;
+    background:radial-gradient(circle,rgba(237,137,54,0.06) 0%,transparent 70%);pointer-events:none;}
+
+  .hero-inner{max-width:980px;margin:0 auto;position:relative}
+  .hero-eyebrow{
+    display:inline-flex;align-items:center;gap:8px;
+    background:rgba(214,48,49,0.12);border:1px solid rgba(214,48,49,0.35);
+    color:var(--red-light);font-family:'IBM Plex Mono',monospace;font-size:11px;
+    padding:5px 14px;border-radius:3px;margin-bottom:22px;letter-spacing:.06em;
+  }
+  .blink{width:6px;height:6px;background:var(--red-light);border-radius:50%;animation:blink 1.4s infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+  h1{font-family:'Outfit',sans-serif;font-size:clamp(30px,5vw,52px);font-weight:800;line-height:1.05;
+     letter-spacing:-.02em;margin-bottom:14px}
+  h1 em{font-style:normal;color:var(--red-light)}
+  .hero-desc{color:var(--muted);font-size:15px;max-width:560px;font-weight:300}
+  .hero-chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:26px}
+  .chip{background:var(--surface);border:1px solid var(--border);color:var(--muted);
+        font-family:'IBM Plex Mono',monospace;font-size:11px;padding:4px 11px;border-radius:3px}
+  .chip.hi{color:var(--green);border-color:rgba(72,187,120,.28);background:rgba(72,187,120,.07)}
+  .chip.r{color:var(--red-light);border-color:rgba(214,48,49,.28);background:rgba(214,48,49,.07)}
+
+  /* ── NAV ────────────────────────────────── */
+  .nav-wrap{position:sticky;top:0;z-index:100;background:rgba(12,10,10,.96);
+            backdrop-filter:blur(14px);border-bottom:1px solid var(--border);overflow-x:auto}
+  .nav{display:flex;max-width:980px;margin:0 auto;padding:0 40px}
+  .nb{background:none;border:none;cursor:pointer;color:var(--muted);
+      font-family:'IBM Plex Mono',monospace;font-size:11px;padding:13px 16px;
+      white-space:nowrap;border-bottom:2px solid transparent;transition:all .18s;letter-spacing:.03em}
+  .nb:hover{color:var(--text)}
+  .nb.on{color:var(--red-light);border-bottom-color:var(--redis)}
+
+  /* ── LAYOUT ─────────────────────────────── */
+  .wrap{max-width:980px;margin:0 auto;padding:40px}
+  .sec{display:none;animation:fi .28s ease}
+  .sec.on{display:block}
+  @keyframes fi{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+
+  /* ── SECTION HEADER ─────────────────────── */
+  .sh{display:flex;align-items:flex-start;gap:18px;margin-bottom:32px;padding-bottom:22px;border-bottom:1px solid var(--border)}
+  .snum{background:linear-gradient(135deg,var(--redis),var(--red-dark));color:#fff;
+        font-family:'Outfit',sans-serif;font-weight:800;font-size:17px;
+        width:46px;height:46px;border-radius:10px;display:flex;align-items:center;
+        justify-content:center;flex-shrink:0;box-shadow:0 4px 18px rgba(214,48,49,.3)}
+  .stitle h2{font-family:'Outfit',sans-serif;font-size:22px;font-weight:700;margin-bottom:3px}
+  .stitle p{color:var(--muted);font-size:13px}
+
+  /* ── CARDS ──────────────────────────────── */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:22px;margin-bottom:18px}
+  .card h3{font-family:'Outfit',sans-serif;font-size:15px;font-weight:700;
+           margin-bottom:10px;display:flex;align-items:center;gap:9px}
+  .ico{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;
+       justify-content:center;font-size:13px;flex-shrink:0}
+  .ico.r{background:rgba(214,48,49,.18)} .ico.g{background:rgba(72,187,120,.18)}
+  .ico.o{background:rgba(237,137,54,.18)} .ico.b{background:rgba(99,179,237,.18)}
+  .ico.p{background:rgba(183,148,244,.18)} .ico.t{background:rgba(56,178,172,.18)}
+  .card p{color:var(--muted);font-size:14px;line-height:1.6}
+
+  /* ── CODE ───────────────────────────────── */
+  .cb{background:#060404;border:1px solid var(--border);border-radius:9px;overflow:hidden;margin:18px 0;font-family:'IBM Plex Mono',monospace}
+  .ch{display:flex;justify-content:space-between;align-items:center;
+      background:var(--bg3);padding:9px 15px;border-bottom:1px solid var(--border)}
+  .cl{font-size:10.5px;color:var(--red-light);letter-spacing:.05em;text-transform:uppercase}
+  .cpbtn{background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--muted);
+         font-family:'IBM Plex Mono',monospace;font-size:10px;padding:3px 10px;border-radius:4px;
+         cursor:pointer;transition:all .18s}
+  .cpbtn:hover{background:rgba(255,255,255,.09);color:var(--text)}
+  .cpbtn.ok{color:var(--green);border-color:rgba(72,187,120,.35)}
+  pre{padding:18px;overflow-x:auto;font-size:12.5px;line-height:1.75}
+  .kw{color:#F687B3} .ty{color:var(--blue)} .st{color:var(--green)}
+  .cm{color:#554444;font-style:italic} .at{color:var(--orange)} .fn{color:#68D391}
+  .nm{color:var(--orange)} .pr{color:var(--purple)} .vl{color:var(--teal)}
+
+  /* ── FLOW DIAGRAM ───────────────────────── */
+  .flow{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:28px;margin:18px 0}
+  .flow-title{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);
+              letter-spacing:.06em;text-align:center;margin-bottom:20px}
+  .flow-row{display:flex;align-items:center;justify-content:center;gap:0;flex-wrap:wrap}
+  .fb{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+      padding:12px 16px;text-align:center;min-width:100px}
+  .fb.hi{border-color:rgba(214,48,49,.5);background:rgba(214,48,49,.08)}
+  .fb .fi{font-size:20px;margin-bottom:5px}
+  .fb .ft{font-size:12px;font-weight:600;margin-bottom:2px}
+  .fb .fs{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted)}
+  .fa{font-size:20px;color:var(--redis);padding:0 8px;font-weight:700}
+  .fa.down{transform:rotate(90deg);display:block;text-align:center;padding:4px 0}
+
+  /* ── TABLE ──────────────────────────────── */
+  .tbl{width:100%;border-collapse:collapse}
+  .tbl th{text-align:left;padding:9px 13px;font-family:'IBM Plex Mono',monospace;
+          font-size:10.5px;color:var(--muted);text-transform:uppercase;
+          letter-spacing:.05em;border-bottom:1px solid var(--border)}
+  .tbl td{padding:11px 13px;font-size:13px;border-bottom:1px solid rgba(46,34,34,.5);vertical-align:top}
+  .tbl tr:hover td{background:rgba(255,255,255,.015)}
+  .tag{font-family:'IBM Plex Mono',monospace;font-size:11px;padding:2px 8px;border-radius:3px;display:inline-block}
+  .tag.r{background:rgba(214,48,49,.12);color:var(--red-light)}
+  .tag.g{background:rgba(72,187,120,.1);color:var(--green)}
+  .tag.o{background:rgba(237,137,54,.1);color:var(--orange)}
+  .tag.b{background:rgba(99,179,237,.1);color:var(--blue)}
+
+  /* ── ALERTS ─────────────────────────────── */
+  .alert{display:flex;gap:13px;padding:14px 18px;border-radius:8px;margin:14px 0;font-size:13.5px}
+  .alert.info{background:rgba(99,179,237,.08);border:1px solid rgba(99,179,237,.25)}
+  .alert.warn{background:rgba(237,137,54,.08);border:1px solid rgba(237,137,54,.25)}
+  .alert.ok  {background:rgba(72,187,120,.08);border:1px solid rgba(72,187,120,.25)}
+  .alert.red {background:rgba(214,48,49,.08);border:1px solid rgba(214,48,49,.25)}
+  .ai{font-size:17px;flex-shrink:0;margin-top:1px}
+
+  /* ── STEPS LIST ─────────────────────────── */
+  .sl{list-style:none}
+  .sl li{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--border)}
+  .sl li:last-child{border-bottom:none}
+  .sd{width:26px;height:26px;background:rgba(214,48,49,.12);border:1px solid rgba(214,48,49,.35);
+      border-radius:50%;display:flex;align-items:center;justify-content:center;
+      font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--red-light);flex-shrink:0;margin-top:2px}
+  .sc strong{display:block;font-size:13.5px;margin-bottom:3px}
+  .sc span{font-size:13px;color:var(--muted)}
+
+  /* ── GRID ───────────────────────────────── */
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+  @media(max-width:580px){.g2{grid-template-columns:1fr}}
+
+  /* ── BADGE ROW ──────────────────────────── */
+  .br{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .bdg{font-family:'IBM Plex Mono',monospace;font-size:11px;padding:3px 10px;border-radius:3px}
+  .bdg.g{background:rgba(72,187,120,.1);color:var(--green);border:1px solid rgba(72,187,120,.28)}
+  .bdg.r{background:rgba(214,48,49,.1);color:var(--red-light);border:1px solid rgba(214,48,49,.28)}
+  .bdg.o{background:rgba(237,137,54,.1);color:var(--orange);border:1px solid rgba(237,137,54,.28)}
+  .bdg.b{background:rgba(99,179,237,.1);color:var(--blue);border:1px solid rgba(99,179,237,.28)}
+
+  /* ── BUTTONS ────────────────────────────── */
+  .brow{display:flex;gap:11px;justify-content:flex-end;margin-top:36px;padding-top:22px;border-top:1px solid var(--border)}
+  .btn{background:linear-gradient(135deg,var(--redis),var(--red-dark));color:#fff;border:none;
+       padding:10px 26px;border-radius:7px;font-family:'Outfit',sans-serif;font-weight:700;
+       font-size:13.5px;cursor:pointer;transition:all .18s;box-shadow:0 4px 14px rgba(214,48,49,.25)}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(214,48,49,.38)}
+  .btn.out{background:transparent;border:1px solid var(--border);color:var(--muted);box-shadow:none}
+  .btn.out:hover{border-color:var(--redis);color:var(--red-light);box-shadow:none;transform:none}
+
+  /* ── PROGRESS ───────────────────────────── */
+  .pgbar{height:2px;background:var(--border);position:fixed;top:0;left:0;right:0;z-index:200}
+  .pgfill{height:100%;background:linear-gradient(90deg,var(--redis),var(--orange));transition:width .28s}
+
+  /* ── COMPARISON BOX ─────────────────────── */
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin:16px 0}
+  .cmp-side{padding:18px 20px}
+  .cmp-side.bad{background:rgba(214,48,49,.06);border-right:1px solid var(--border)}
+  .cmp-side.good{background:rgba(72,187,120,.06)}
+  .cmp-side h4{font-family:'Outfit',sans-serif;font-size:13px;font-weight:700;margin-bottom:10px}
+  .cmp-side h4.bad{color:var(--red-light)} .cmp-side h4.good{color:var(--green)}
+  @media(max-width:580px){.cmp{grid-template-columns:1fr}}
+
+  .footer{border-top:1px solid var(--border);padding:28px 40px;text-align:center;
+          color:var(--muted);font-size:12.5px;margin-top:20px}
+</style>
+</head>
+<body>
+
+<div class="pgbar"><div class="pgfill" id="pg" style="width:11%"></div></div>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-inner">
+    <div class="hero-eyebrow"><span class="blink"></span>Industry Standard Guide</div>
+    <h1>Redis Caching<br>in <em>.NET Core</em></h1>
+    <p class="hero-desc">End-to-end guide — from zero to a production-grade caching layer deployed on Azure Cache for Redis.</p>
+    <div class="hero-chips">
+      <span class="chip r">Redis 7</span>
+      <span class="chip hi">.NET 8</span>
+      <span class="chip">StackExchange.Redis</span>
+      <span class="chip">IDistributedCache</span>
+      <span class="chip">Azure Cache for Redis</span>
+      <span class="chip">Cache-Aside Pattern</span>
+    </div>
+  </div>
+</div>
+
+<!-- NAV -->
+<div class="nav-wrap">
+  <nav class="nav">
+    <button class="nb on"  onclick="go(0)">01 · Overview</button>
+    <button class="nb"     onclick="go(1)">02 · Prerequisites</button>
+    <button class="nb"     onclick="go(2)">03 · Setup</button>
+    <button class="nb"     onclick="go(3)">04 · The Code</button>
+    <button class="nb"     onclick="go(4)">05 · Patterns</button>
+    <button class="nb"     onclick="go(5)">06 · Local Test</button>
+    <button class="nb"     onclick="go(6)">07 · Azure Deploy</button>
+    <button class="nb"     onclick="go(7)">08 · Utilize</button>
+    <button class="nb"     onclick="go(8)">09 · Best Practices</button>
+  </nav>
+</div>
+
+<div class="wrap">
+
+<!-- ══ 0 · OVERVIEW ═══════════════════════════════════════════ -->
+<div class="sec on" id="s0">
+  <div class="sh">
+    <div class="snum">⚡</div>
+    <div class="stitle"><h2>What is Redis Caching?</h2><p>Why caching matters and where Redis fits</p></div>
+  </div>
+
+  <!-- Without vs With -->
+  <div class="cmp">
+    <div class="cmp-side bad">
+      <h4 class="bad">❌ Without Caching</h4>
+      <div class="flow-row" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <div style="font-size:13px;color:var(--muted)">Every request hits the database</div>
+        <div class="flow-row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-top:6px">
+          <div class="fb" style="min-width:80px"><div class="fi">🌐</div><div class="ft" style="font-size:11px">Request</div></div>
+          <div class="fa" style="font-size:16px">→</div>
+          <div class="fb" style="min-width:80px"><div class="fi">🗄️</div><div class="ft" style="font-size:11px">DB Query</div></div>
+          <div class="fa" style="font-size:16px">→</div>
+          <div class="fb" style="min-width:80px"><div class="fi">⏱️</div><div class="ft" style="font-size:11px">~200ms</div></div>
+        </div>
+        <div style="font-size:12px;color:var(--red-light);margin-top:8px">High latency · DB overload · slow UX</div>
+      </div>
+    </div>
+    <div class="cmp-side good">
+      <h4 class="good">✅ With Redis Cache</h4>
+      <div class="flow-row" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <div style="font-size:13px;color:var(--muted)">Cache hit: DB never touched</div>
+        <div class="flow-row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-top:6px">
+          <div class="fb" style="min-width:80px"><div class="fi">🌐</div><div class="ft" style="font-size:11px">Request</div></div>
+          <div class="fa" style="font-size:16px">→</div>
+          <div class="fb hi" style="min-width:80px"><div class="fi">⚡</div><div class="ft" style="font-size:11px">Redis</div></div>
+          <div class="fa" style="font-size:16px">→</div>
+          <div class="fb" style="min-width:80px"><div class="fi">✅</div><div class="ft" style="font-size:11px">~1ms</div></div>
+        </div>
+        <div style="font-size:12px;color:var(--green);margin-top:8px">Sub-millisecond · DB protected · fast UX</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g2" style="margin-top:4px">
+    <div class="card"><h3><span class="ico r">⚡</span>In-Memory Speed</h3><p>Redis stores data in RAM. Reads/writes happen in under 1ms — 200× faster than a typical database query.</p></div>
+    <div class="card"><h3><span class="ico g">🔁</span>Cache-Aside Pattern</h3><p>Check cache first. On miss, load from DB, store in cache, return. On hit, return immediately — DB never touched.</p></div>
+    <div class="card"><h3><span class="ico o">📦</span>Rich Data Types</h3><p>Strings, Hashes, Lists, Sets, Sorted Sets, Streams — not just key/value. Store complex objects natively.</p></div>
+    <div class="card"><h3><span class="ico b">⏰</span>TTL Expiry</h3><p>Every key has a configurable TTL (Time To Live). Redis evicts stale data automatically — no manual cleanup.</p></div>
+  </div>
+
+  <div class="card">
+    <h3>When to Use Redis Caching</h3>
+    <table class="tbl">
+      <tr><th>Scenario</th><th>Cache Key Example</th><th>Typical TTL</th></tr>
+      <tr><td>Product / catalogue data</td><td><span class="tag r">products:all</span></td><td>5–30 min</td></tr>
+      <tr><td>User profile / session</td><td><span class="tag r">user:1042:profile</span></td><td>15–60 min</td></tr>
+      <tr><td>API rate limiting counters</td><td><span class="tag r">rate:ip:192.168.1.1</span></td><td>60 sec</td></tr>
+      <tr><td>Computed / expensive reports</td><td><span class="tag r">report:sales:2024-Q3</span></td><td>1–24 hrs</td></tr>
+      <tr><td>Configuration / feature flags</td><td><span class="tag r">config:featureflags</span></td><td>10 min</td></tr>
+      <tr><td>Search results / pagination</td><td><span class="tag r">search:laptops:page:2</span></td><td>2–5 min</td></tr>
+    </table>
+  </div>
+
+  <div class="brow"><button class="btn" onclick="go(1)">Next: Prerequisites →</button></div>
+</div>
+
+<!-- ══ 1 · PREREQUISITES ══════════════════════════════════════ -->
+<div class="sec" id="s1">
+  <div class="sh">
+    <div class="snum">01</div>
+    <div class="stitle"><h2>Prerequisites</h2><p>Tools and accounts you need before writing code</p></div>
+  </div>
+
+  <ul class="sl">
+    <li><div class="sd">1</div><div class="sc"><strong>.NET 8 SDK</strong><span>Download from <strong>dot.net/download</strong>. Verify: <code style="font-family:'IBM Plex Mono',monospace;background:var(--bg3);padding:1px 7px;border-radius:3px;font-size:12px">dotnet --version</code> → should show 8.x.x</span></div></li>
+    <li><div class="sd">2</div><div class="sc"><strong>Visual Studio Code</strong><span>Install <strong>C# Dev Kit</strong> and <strong>REST Client</strong> extensions for a great .NET development experience.</span></div></li>
+    <li><div class="sd">3</div><div class="sc"><strong>Docker Desktop</strong><span>Required to run Redis locally. Download from <strong>docker.com</strong>. One command spins up a full Redis instance.</span></div></li>
+    <li><div class="sd">4</div><div class="sc"><strong>Azure Account (Free)</strong><span>Sign up at <strong>portal.azure.com</strong>. Azure Cache for Redis Basic tier is available to test affordably.</span></div></li>
+    <li><div class="sd">5</div><div class="sc"><strong>Azure CLI (Optional)</strong><span>Install from <strong>docs.microsoft.com/cli/azure</strong> for terminal-based Azure resource management and deployment.</span></div></li>
+  </ul>
+
+  <div class="cb">
+    <div class="ch"><span class="cl">BASH · Verify Tools</span></div>
+    <pre><span class="cm"># Check all tools installed</span>
+dotnet <span class="at">--version</span>       <span class="cm"># 8.x.x</span>
+docker <span class="at">--version</span>       <span class="cm"># 24.x or newer</span>
+az <span class="at">--version</span>           <span class="cm"># Optional — Azure CLI</span></pre>
+  </div>
+
+  <div class="alert info"><span class="ai">ℹ️</span><span><strong>Two NuGet packages:</strong> We use <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">StackExchange.Redis</code> for direct Redis access (full power) AND <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">Microsoft.Extensions.Caching.StackExchangeRedis</code> for the standard <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">IDistributedCache</code> interface — both are industry standard.</span></div>
+
+  <div class="brow"><button class="btn out" onclick="go(0)">← Back</button><button class="btn" onclick="go(2)">Next: Setup →</button></div>
+</div>
+
+<!-- ══ 2 · SETUP ══════════════════════════════════════════════ -->
+<div class="sec" id="s2">
+  <div class="sh">
+    <div class="snum">02</div>
+    <div class="stitle"><h2>Project Setup</h2><p>Create the project, install packages, configure Redis</p></div>
+  </div>
+
+  <div class="card"><h3><span class="ico r">🛠️</span>Step 1 — Create a Web API Project</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">BASH · Create Project</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="cm"># Create ASP.NET Core Web API project</span>
+dotnet <span class="fn">new</span> webapi <span class="at">-n</span> ProductCacheApi <span class="at">--use-controllers</span>
+<span class="fn">cd</span> ProductCacheApi
+
+<span class="cm"># Install Redis NuGet packages</span>
+dotnet <span class="fn">add</span> package StackExchange.Redis
+dotnet <span class="fn">add</span> package Microsoft.Extensions.Caching.StackExchangeRedis
+dotnet <span class="fn">add</span> package Microsoft.Extensions.Caching.Abstractions
+
+<span class="cm"># Verify packages added to .csproj</span>
+dotnet <span class="fn">restore</span>
+
+<span class="cm"># Open in VS Code</span>
+code .</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico g">🐳</span>Step 2 — Run Redis Locally with Docker</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">BASH · Docker Redis</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="cm"># Pull and start Redis 7 container</span>
+docker run <span class="at">-d</span> \
+  <span class="at">--name</span> redis-local \
+  <span class="at">-p</span> <span class="nm">6379</span>:<span class="nm">6379</span> \
+  redis:<span class="nm">7</span>-alpine
+
+<span class="cm"># Verify Redis is running</span>
+docker exec <span class="at">-it</span> redis-local redis-cli ping
+<span class="cm"># Should return: PONG</span>
+
+<span class="cm"># Connect Redis CLI to explore manually</span>
+docker exec <span class="at">-it</span> redis-local redis-cli</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico b">⚙️</span>Step 3 — appsettings.json Configuration</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">JSON · appsettings.json</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre>{
+  <span class="at">"ConnectionStrings"</span>: {
+    <span class="at">"Redis"</span>: <span class="st">"localhost:6379"</span>   <span class="cm">// local Docker</span>
+    <span class="cm">// Azure: "yourname.redis.cache.windows.net:6380,password=KEY,ssl=True"</span>
+  },
+  <span class="at">"CacheSettings"</span>: {
+    <span class="at">"DefaultTTLMinutes"</span>: <span class="nm">10</span>,
+    <span class="at">"ProductTTLMinutes"</span>: <span class="nm">30</span>,
+    <span class="at">"UserSessionTTLMinutes"</span>: <span class="nm">60</span>
+  },
+  <span class="at">"Logging"</span>: {
+    <span class="at">"LogLevel"</span>: { <span class="at">"Default"</span>: <span class="st">"Information"</span> }
+  }
+}</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico o">🔌</span>Step 4 — Register Redis in Program.cs</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">C# · Program.cs</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="kw">using</span> StackExchange.Redis;
+
+<span class="kw">var</span> builder = WebApplication.<span class="fn">CreateBuilder</span>(args);
+
+<span class="cm">// ── Register IDistributedCache (Redis) ─────────────────────</span>
+builder.Services.<span class="fn">AddStackExchangeRedisCache</span>(options =>
+{
+    options.Configuration = builder.Configuration
+        .<span class="fn">GetConnectionString</span>(<span class="st">"Redis"</span>);
+    options.InstanceName = <span class="st">"ProductCacheApi:"</span>;  <span class="cm">// key prefix</span>
+});
+
+<span class="cm">// ── Register IConnectionMultiplexer (direct Redis access) ──</span>
+builder.Services.<span class="fn">AddSingleton</span>&lt;<span class="ty">IConnectionMultiplexer</span>&gt;(sp =>
+    ConnectionMultiplexer.<span class="fn">Connect</span>(
+        builder.Configuration.<span class="fn">GetConnectionString</span>(<span class="st">"Redis"</span>)!));
+
+<span class="cm">// ── Register your cache service ─────────────────────────────</span>
+builder.Services.<span class="fn">AddSingleton</span>&lt;<span class="ty">ICacheService</span>, <span class="ty">RedisCacheService</span>&gt;();
+builder.Services.<span class="fn">AddScoped</span>&lt;<span class="ty">IProductService</span>, <span class="ty">ProductService</span>&gt;();
+
+builder.Services.<span class="fn">AddControllers</span>();
+builder.Services.<span class="fn">AddEndpointsApiExplorer</span>();
+builder.Services.<span class="fn">AddSwaggerGen</span>();
+
+<span class="kw">var</span> app = builder.<span class="fn">Build</span>();
+app.<span class="fn">UseSwagger</span>(); app.<span class="fn">UseSwaggerUI</span>();
+app.<span class="fn">MapControllers</span>();
+app.<span class="fn">Run</span>();</pre>
+    </div>
+  </div>
+
+  <div class="brow"><button class="btn out" onclick="go(1)">← Back</button><button class="btn" onclick="go(3)">Next: The Code →</button></div>
+</div>
+
+<!-- ══ 3 · THE CODE ═══════════════════════════════════════════ -->
+<div class="sec" id="s3">
+  <div class="sh">
+    <div class="snum">03</div>
+    <div class="stitle"><h2>The Cache Service Code</h2><p>Generic, reusable, production-ready Redis service layer</p></div>
+  </div>
+
+  <div class="card"><h3><span class="ico r">🏗️</span>ICacheService.cs — Interface</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">C# · ICacheService.cs</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="kw">namespace</span> <span class="ty">ProductCacheApi.Services</span>;
+
+<span class="kw">public interface</span> <span class="ty">ICacheService</span>
+{
+    <span class="cm">// Get a value (returns null if not found or expired)</span>
+    <span class="ty">Task</span>&lt;<span class="ty">T</span>?&gt; <span class="fn">GetAsync</span>&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> key);
+
+    <span class="cm">// Set a value with optional TTL</span>
+    <span class="ty">Task</span> <span class="fn">SetAsync</span>&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> key, <span class="ty">T</span> value, <span class="ty">TimeSpan</span>? ttl = <span class="kw">null</span>);
+
+    <span class="cm">// Remove a specific key</span>
+    <span class="ty">Task</span> <span class="fn">RemoveAsync</span>(<span class="kw">string</span> key);
+
+    <span class="cm">// Remove all keys matching a pattern (e.g. "products:*")</span>
+    <span class="ty">Task</span> <span class="fn">RemoveByPatternAsync</span>(<span class="kw">string</span> pattern);
+
+    <span class="cm">// Check if a key exists</span>
+    <span class="ty">Task</span>&lt;<span class="kw">bool</span>&gt; <span class="fn">ExistsAsync</span>(<span class="kw">string</span> key);
+
+    <span class="cm">// Get-or-set (Cache-Aside in one call)</span>
+    <span class="ty">Task</span>&lt;<span class="ty">T</span>&gt; <span class="fn">GetOrSetAsync</span>&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> key, <span class="ty">Func</span>&lt;<span class="ty">Task</span>&lt;<span class="ty">T</span>&gt;&gt; factory, <span class="ty">TimeSpan</span>? ttl = <span class="kw">null</span>);
+}</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico g">⚙️</span>RedisCacheService.cs — Implementation</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">C# · RedisCacheService.cs</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="kw">using</span> StackExchange.Redis;
+<span class="kw">using</span> System.Text.Json;
+
+<span class="kw">namespace</span> <span class="ty">ProductCacheApi.Services</span>;
+
+<span class="kw">public class</span> <span class="ty">RedisCacheService</span> : <span class="ty">ICacheService</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">IDatabase</span> _db;
+    <span class="kw">private readonly</span> <span class="ty">IServer</span> _server;
+    <span class="kw">private readonly</span> <span class="ty">ILogger</span>&lt;<span class="ty">RedisCacheService</span>&gt; _logger;
+    <span class="kw">private readonly</span> <span class="ty">TimeSpan</span> _defaultTTL = <span class="ty">TimeSpan</span>.<span class="fn">FromMinutes</span>(<span class="nm">10</span>);
+
+    <span class="kw">public</span> <span class="fn">RedisCacheService</span>(<span class="ty">IConnectionMultiplexer</span> mux,
+                             <span class="ty">ILogger</span>&lt;<span class="ty">RedisCacheService</span>&gt; logger)
+    {
+        _db     = mux.<span class="fn">GetDatabase</span>();
+        _server = mux.<span class="fn">GetServer</span>(mux.GetEndPoints().First());
+        _logger = logger;
+    }
+
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">T</span>?&gt; <span class="fn">GetAsync</span>&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> key)
+    {
+        <span class="kw">try</span>
+        {
+            <span class="kw">var</span> val = <span class="kw">await</span> _db.<span class="fn">StringGetAsync</span>(key);
+            <span class="kw">if</span> (val.IsNullOrEmpty) { _logger.<span class="fn">LogDebug</span>(<span class="st">"Cache MISS: {Key}"</span>, key); <span class="kw">return default</span>; }
+            _logger.<span class="fn">LogDebug</span>(<span class="st">"Cache HIT: {Key}"</span>, key);
+            <span class="kw">return</span> <span class="ty">JsonSerializer</span>.<span class="fn">Deserialize</span>&lt;<span class="ty">T</span>&gt;(val!);
+        }
+        <span class="kw">catch</span> (<span class="ty">Exception</span> ex)
+        {
+            _logger.<span class="fn">LogError</span>(ex, <span class="st">"Redis GET failed for key {Key}"</span>, key);
+            <span class="kw">return default</span>; <span class="cm">// fail-open — never block the caller</span>
+        }
+    }
+
+    <span class="kw">public async</span> <span class="ty">Task</span> <span class="fn">SetAsync</span>&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> key, <span class="ty">T</span> value, <span class="ty">TimeSpan</span>? ttl = <span class="kw">null</span>)
+    {
+        <span class="kw">try</span>
+        {
+            <span class="kw">var</span> json = <span class="ty">JsonSerializer</span>.<span class="fn">Serialize</span>(value);
+            <span class="kw">await</span> _db.<span class="fn">StringSetAsync</span>(key, json, ttl ?? _defaultTTL);
+            _logger.<span class="fn">LogDebug</span>(<span class="st">"Cache SET: {Key} TTL={TTL}"</span>, key, ttl ?? _defaultTTL);
+        }
+        <span class="kw">catch</span> (<span class="ty">Exception</span> ex) { _logger.<span class="fn">LogError</span>(ex, <span class="st">"Redis SET failed: {Key}"</span>, key); }
+    }
+
+    <span class="kw">public async</span> <span class="ty">Task</span> <span class="fn">RemoveAsync</span>(<span class="kw">string</span> key) =>
+        <span class="kw">await</span> _db.<span class="fn">KeyDeleteAsync</span>(key);
+
+    <span class="kw">public async</span> <span class="ty">Task</span> <span class="fn">RemoveByPatternAsync</span>(<span class="kw">string</span> pattern)
+    {
+        <span class="kw">var</span> keys = _server.<span class="fn">Keys</span>(pattern: pattern).<span class="fn">ToArray</span>();
+        <span class="kw">if</span> (keys.Length > <span class="nm">0</span>) <span class="kw">await</span> _db.<span class="fn">KeyDeleteAsync</span>(keys);
+    }
+
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">bool</span>&gt; <span class="fn">ExistsAsync</span>(<span class="kw">string</span> key) =>
+        <span class="kw">await</span> _db.<span class="fn">KeyExistsAsync</span>(key);
+
+    <span class="cm">// Cache-Aside pattern in one method</span>
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">T</span>&gt; <span class="fn">GetOrSetAsync</span>&lt;<span class="ty">T</span>&gt;(<span class="kw">string</span> key,
+        <span class="ty">Func</span>&lt;<span class="ty">Task</span>&lt;<span class="ty">T</span>&gt;&gt; factory, <span class="ty">TimeSpan</span>? ttl = <span class="kw">null</span>)
+    {
+        <span class="kw">var</span> cached = <span class="kw">await</span> <span class="fn">GetAsync</span>&lt;<span class="ty">T</span>&gt;(key);
+        <span class="kw">if</span> (cached != <span class="kw">null</span>) <span class="kw">return</span> cached;
+        <span class="kw">var</span> fresh = <span class="kw">await</span> <span class="fn">factory</span>();      <span class="cm">// load from DB/API</span>
+        <span class="kw">await</span> <span class="fn">SetAsync</span>(key, fresh, ttl);   <span class="cm">// populate cache</span>
+        <span class="kw">return</span> fresh;
+    }
+}</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico b">🎯</span>ProductsController.cs — Using the Cache</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">C# · ProductsController.cs</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre>[<span class="ty">ApiController</span>]
+[<span class="ty">Route</span>(<span class="st">"api/[controller]"</span>)]
+<span class="kw">public class</span> <span class="ty">ProductsController</span> : <span class="ty">ControllerBase</span>
+{
+    <span class="kw">private readonly</span> <span class="ty">ICacheService</span> _cache;
+    <span class="kw">private readonly</span> <span class="ty">IProductService</span> _products;
+    <span class="kw">private static readonly</span> <span class="ty">TimeSpan</span> _ttl = <span class="ty">TimeSpan</span>.<span class="fn">FromMinutes</span>(<span class="nm">30</span>);
+
+    <span class="kw">public</span> <span class="fn">ProductsController</span>(<span class="ty">ICacheService</span> cache, <span class="ty">IProductService</span> products)
+        => (_cache, _products) = (cache, products);
+
+    <span class="cm">// GET api/products — Cache-Aside in action</span>
+    [<span class="ty">HttpGet</span>]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; <span class="fn">GetAll</span>()
+    {
+        <span class="kw">var</span> data = <span class="kw">await</span> _cache.<span class="fn">GetOrSetAsync</span>(
+            key:     <span class="st">"products:all"</span>,
+            factory: () => _products.<span class="fn">GetAllAsync</span>(),  <span class="cm">// DB call on miss</span>
+            ttl:     _ttl);
+        <span class="kw">return</span> Ok(<span class="kw">new</span> { source = <span class="st">"cache_or_db"</span>, data });
+    }
+
+    <span class="cm">// GET api/products/5</span>
+    [<span class="ty">HttpGet</span>(<span class="st">"{id}"</span>)]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; <span class="fn">GetById</span>(<span class="kw">int</span> id)
+    {
+        <span class="kw">var</span> key  = <span class="st">$"products:{id}"</span>;
+        <span class="kw">var</span> item = <span class="kw">await</span> _cache.<span class="fn">GetOrSetAsync</span>(key,
+            () => _products.<span class="fn">GetByIdAsync</span>(id), _ttl);
+        <span class="kw">return</span> item <span class="kw">is null</span> ? NotFound() : Ok(item);
+    }
+
+    <span class="cm">// POST api/products — create + invalidate list cache</span>
+    [<span class="ty">HttpPost</span>]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; <span class="fn">Create</span>([<span class="ty">FromBody</span>] <span class="ty">Product</span> p)
+    {
+        <span class="kw">var</span> created = <span class="kw">await</span> _products.<span class="fn">CreateAsync</span>(p);
+        <span class="kw">await</span> _cache.<span class="fn">RemoveAsync</span>(<span class="st">"products:all"</span>); <span class="cm">// invalidate stale list</span>
+        <span class="kw">return</span> CreatedAtAction(<span class="kw">nameof</span>(<span class="fn">GetById</span>), <span class="kw">new</span> { id = created.Id }, created);
+    }
+
+    <span class="cm">// DELETE api/products/5 — remove item + invalidate</span>
+    [<span class="ty">HttpDelete</span>(<span class="st">"{id}"</span>)]
+    <span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; <span class="fn">Delete</span>(<span class="kw">int</span> id)
+    {
+        <span class="kw">await</span> _products.<span class="fn">DeleteAsync</span>(id);
+        <span class="kw">await</span> _cache.<span class="fn">RemoveAsync</span>(<span class="st">$"products:{id}"</span>);
+        <span class="kw">await</span> _cache.<span class="fn">RemoveAsync</span>(<span class="st">"products:all"</span>);
+        <span class="kw">return</span> NoContent();
+    }
+}</pre>
+    </div>
+  </div>
+
+  <div class="brow"><button class="btn out" onclick="go(2)">← Back</button><button class="btn" onclick="go(4)">Next: Patterns →</button></div>
+</div>
+
+<!-- ══ 4 · PATTERNS ═══════════════════════════════════════════ -->
+<div class="sec" id="s4">
+  <div class="sh">
+    <div class="snum">04</div>
+    <div class="stitle"><h2>Caching Patterns</h2><p>Industry patterns every .NET developer must know</p></div>
+  </div>
+
+  <!-- Cache-Aside flow -->
+  <div class="flow">
+    <div class="flow-title">CACHE-ASIDE PATTERN FLOW</div>
+    <div class="flow-row">
+      <div class="fb"><div class="fi">🌐</div><div class="ft">Request</div><div class="fs">GET /products</div></div>
+      <div class="fa">→</div>
+      <div class="fb hi"><div class="fi">⚡</div><div class="ft">Redis Check</div><div class="fs">Key exists?</div></div>
+      <div class="fa">→</div>
+      <div class="fb" style="border-color:rgba(72,187,120,.4)"><div class="fi">✅</div><div class="ft">HIT → Return</div><div class="fs">~1ms</div></div>
+    </div>
+    <div style="text-align:center;font-size:18px;color:var(--muted);margin:8px 0">↓ on MISS</div>
+    <div class="flow-row">
+      <div class="fb"><div class="fi">🗄️</div><div class="ft">DB Query</div><div class="fs">Load data</div></div>
+      <div class="fa">→</div>
+      <div class="fb hi"><div class="fi">💾</div><div class="ft">SET in Redis</div><div class="fs">TTL = 30 min</div></div>
+      <div class="fa">→</div>
+      <div class="fb"><div class="fi">📤</div><div class="ft">Return Data</div><div class="fs">~200ms</div></div>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico r">1️⃣</span>Cache-Aside (Lazy Loading) — Most Common</h3>
+    <p style="margin-bottom:10px">Load data into cache only when requested. The application manages the cache explicitly. Used for read-heavy workloads.</p>
+    <div class="cb">
+      <div class="ch"><span class="cl">C# · Cache-Aside</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">Product</span>?&gt; <span class="fn">GetProductAsync</span>(<span class="kw">int</span> id)
+{
+    <span class="kw">var</span> key = <span class="st">$"product:{id}"</span>;
+
+    <span class="cm">// 1. Check cache first</span>
+    <span class="kw">var</span> cached = <span class="kw">await</span> _cache.<span class="fn">GetAsync</span>&lt;<span class="ty">Product</span>&gt;(key);
+    <span class="kw">if</span> (cached <span class="kw">is not null</span>) <span class="kw">return</span> cached;   <span class="cm">// HIT ✅</span>
+
+    <span class="cm">// 2. Cache miss → query DB</span>
+    <span class="kw">var</span> product = <span class="kw">await</span> _db.Products.<span class="fn">FindAsync</span>(id);
+    <span class="kw">if</span> (product <span class="kw">is null</span>) <span class="kw">return null</span>;
+
+    <span class="cm">// 3. Populate cache for next request</span>
+    <span class="kw">await</span> _cache.<span class="fn">SetAsync</span>(key, product, <span class="ty">TimeSpan</span>.<span class="fn">FromMinutes</span>(<span class="nm">30</span>));
+    <span class="kw">return</span> product;   <span class="cm">// MISS — data loaded from DB</span>
+}</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico o">2️⃣</span>Write-Through — Cache Always Updated</h3>
+    <p style="margin-bottom:10px">Write to both DB and cache on every mutation. Cache is always fresh. Slightly higher write latency but zero stale reads.</p>
+    <div class="cb">
+      <div class="ch"><span class="cl">C# · Write-Through</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">Product</span>&gt; <span class="fn">UpdateProductAsync</span>(<span class="ty">Product</span> product)
+{
+    <span class="cm">// 1. Write to database first</span>
+    _db.Products.<span class="fn">Update</span>(product);
+    <span class="kw">await</span> _db.<span class="fn">SaveChangesAsync</span>();
+
+    <span class="cm">// 2. Update cache immediately (write-through)</span>
+    <span class="kw">await</span> _cache.<span class="fn">SetAsync</span>(<span class="st">$"product:{product.Id}"</span>, product,
+                          <span class="ty">TimeSpan</span>.<span class="fn">FromMinutes</span>(<span class="nm">30</span>));
+    <span class="kw">await</span> _cache.<span class="fn">RemoveAsync</span>(<span class="st">"products:all"</span>);  <span class="cm">// invalidate list</span>
+
+    <span class="kw">return</span> product;
+}</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico g">3️⃣</span>Cache Invalidation — Keep Data Fresh</h3>
+    <p style="margin-bottom:10px">When data changes, remove stale cache keys. The next read repopulates automatically via Cache-Aside.</p>
+    <div class="cb">
+      <div class="ch"><span class="cl">C# · Invalidation</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="kw">public async</span> <span class="ty">Task</span> <span class="fn">DeleteProductAsync</span>(<span class="kw">int</span> id)
+{
+    <span class="kw">await</span> _db.Products.<span class="fn">Where</span>(p => p.Id == id).<span class="fn">ExecuteDeleteAsync</span>();
+
+    <span class="cm">// Invalidate specific key</span>
+    <span class="kw">await</span> _cache.<span class="fn">RemoveAsync</span>(<span class="st">$"product:{id}"</span>);
+
+    <span class="cm">// Invalidate all product list keys</span>
+    <span class="kw">await</span> _cache.<span class="fn">RemoveByPatternAsync</span>(<span class="st">"products:*"</span>);
+}</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico t">4️⃣</span>Distributed Locking — Prevent Cache Stampede</h3>
+    <p style="margin-bottom:10px">When a popular key expires, many requests hit DB simultaneously. Use a Redis lock so only one request rebuilds the cache.</p>
+    <div class="cb">
+      <div class="ch"><span class="cl">C# · Lock Pattern</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">List</span>&lt;<span class="ty">Product</span>&gt;&gt; <span class="fn">GetProductsWithLockAsync</span>()
+{
+    <span class="kw">const string</span> cacheKey = <span class="st">"products:all"</span>;
+    <span class="kw">const string</span> lockKey  = <span class="st">"lock:products:all"</span>;
+
+    <span class="kw">var</span> cached = <span class="kw">await</span> _cache.<span class="fn">GetAsync</span>&lt;<span class="ty">List</span>&lt;<span class="ty">Product</span>&gt;&gt;(cacheKey);
+    <span class="kw">if</span> (cached <span class="kw">is not null</span>) <span class="kw">return</span> cached;
+
+    <span class="cm">// Acquire Redis lock (only ONE request rebuilds)</span>
+    <span class="kw">var</span> lockAcquired = <span class="kw">await</span> _db.<span class="fn">StringSetAsync</span>(lockKey,
+        <span class="st">"1"</span>, <span class="ty">TimeSpan</span>.<span class="fn">FromSeconds</span>(<span class="nm">10</span>), When.NotExists);
+
+    <span class="kw">if</span> (!lockAcquired)
+    {
+        <span class="kw">await</span> <span class="ty">Task</span>.<span class="fn">Delay</span>(<span class="nm">100</span>);           <span class="cm">// wait and retry</span>
+        <span class="kw">return await</span> <span class="fn">GetProductsWithLockAsync</span>();
+    }
+
+    <span class="kw">try</span>
+    {
+        <span class="kw">var</span> products = <span class="kw">await</span> _dbService.<span class="fn">GetAllAsync</span>();
+        <span class="kw">await</span> _cache.<span class="fn">SetAsync</span>(cacheKey, products, <span class="ty">TimeSpan</span>.<span class="fn">FromMinutes</span>(<span class="nm">30</span>));
+        <span class="kw">return</span> products;
+    }
+    <span class="kw">finally</span> { <span class="kw">await</span> _db.<span class="fn">KeyDeleteAsync</span>(lockKey); }
+}</pre>
+    </div>
+  </div>
+
+  <!-- ── Drill-down divider ── -->
+  <div style="margin-top:36px;padding-top:28px;border-top:2px dashed var(--border);display:flex;align-items:center;gap:14px">
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 14px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);white-space:nowrap">🔍 DRILL-DOWN</div>
+    <div>
+      <div style="font-family:'Outfit',sans-serif;font-size:16px;font-weight:700;margin-bottom:2px">Where Each Pattern Lives in the Sample Code</div>
+      <div style="font-size:13px;color:var(--muted)">Click a pattern below to trace it to the exact file and method</div>
+    </div>
+  </div>
+
+  <!-- Pattern selector tabs -->
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 24px" id="ptabs">
+    <button class="ptab on" onclick="pt(0)" style="background:rgba(72,187,120,.12);border:1px solid rgba(72,187,120,.35);color:var(--green);font-family:'IBM Plex Mono',monospace;font-size:11px;padding:7px 16px;border-radius:4px;cursor:pointer">● Cache-Aside</button>
+    <button class="ptab"    onclick="pt(1)" style="background:var(--surface);border:1px solid var(--border);color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:11px;padding:7px 16px;border-radius:4px;cursor:pointer">● Write-Through</button>
+    <button class="ptab"    onclick="pt(2)" style="background:var(--surface);border:1px solid var(--border);color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:11px;padding:7px 16px;border-radius:4px;cursor:pointer">● Invalidation</button>
+    <button class="ptab"    onclick="pt(3)" style="background:var(--surface);border:1px solid var(--border);color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:11px;padding:7px 16px;border-radius:4px;cursor:pointer">● Dist. Locking</button>
+  </div>
+
+  <!-- PATTERN PANELS -->
+  <div id="pp0" class="ppanel">
+    <div class="g2">
+      <div>
+        <div class="card">
+          <h3><span class="ico g">🔁</span>Cache-Aside — What it does</h3>
+          <p>Check cache first. On miss, load from DB, store in cache, return. On hit, return instantly — DB never touched.</p>
+        </div>
+        <div style="margin-top:16px">
+          <div class="flow-row">
+            <div class="fb hi"><div class="fi">🌐</div><div class="ft">Request</div><div class="fs">GET /products</div></div>
+            <div class="fa">→</div>
+            <div class="fb hi"><div class="fi">⚡</div><div class="ft">GetOrSetAsync</div><div class="fs">cache check</div></div>
+            <div class="fa">→</div>
+            <div class="fb"><div class="fi">✅</div><div class="ft">HIT → return</div><div class="fs">~1ms</div></div>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin:6px 0 8px 4px">on miss ↓</div>
+          <div class="flow-row">
+            <div class="fb"><div class="fi">🗄️</div><div class="ft">DB query</div><div class="fs">factory()</div></div>
+            <div class="fa">→</div>
+            <div class="fb hi"><div class="fi">💾</div><div class="ft">SetAsync</div><div class="fs">TTL 30 min</div></div>
+            <div class="fa">→</div>
+            <div class="fb"><div class="fi">📤</div><div class="ft">Return data</div><div class="fs">~200ms</div></div>
+          </div>
+        </div>
+        <div class="alert ok" style="margin-top:14px"><span class="ai">💡</span><span><code style="font-family:'IBM Plex Mono',monospace;font-size:12px">GetOrSetAsync</code> encapsulates the full check → miss → load → populate logic in one reusable call. The controller never touches Redis directly.</span></div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;letter-spacing:.05em;margin-bottom:8px;text-transform:uppercase">In RedisCacheService.cs</div>
+        <div class="cb">
+          <div class="ch"><span class="cl" style="color:var(--green)">GetOrSetAsync() — the pattern itself</span></div>
+          <pre style="border-left:3px solid var(--green);padding-left:14px"><span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">T</span>&gt; <span class="fn">GetOrSetAsync</span>&lt;<span class="ty">T</span>&gt;(
+    <span class="kw">string</span> key, <span class="ty">Func</span>&lt;<span class="ty">Task</span>&lt;<span class="ty">T</span>&gt;&gt; factory,
+    <span class="ty">TimeSpan</span>? ttl = <span class="kw">null</span>)
+{
+    <span class="kw">var</span> cached = <span class="kw">await</span> <span class="fn">GetAsync</span>&lt;<span class="ty">T</span>&gt;(key);
+    <span class="kw">if</span> (cached != <span class="kw">null</span>) <span class="kw">return</span> cached;  <span class="cm">// HIT ✅</span>
+    <span class="kw">var</span> fresh = <span class="kw">await</span> <span class="fn">factory</span>();          <span class="cm">// MISS → DB</span>
+    <span class="kw">await</span> <span class="fn">SetAsync</span>(key, fresh, ttl);
+    <span class="kw">return</span> fresh;
+}</pre>
+        </div>
+        <div style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;letter-spacing:.05em;margin:14px 0 8px;text-transform:uppercase">Called from ProductsController.cs</div>
+        <div class="cb">
+          <div class="ch"><span class="cl" style="color:var(--green)">GetAll() and GetById()</span></div>
+          <pre style="border-left:3px solid var(--green);padding-left:14px"><span class="cm">// GetAll — one line, full pattern</span>
+<span class="kw">var</span> data = <span class="kw">await</span> _cache.<span class="fn">GetOrSetAsync</span>(
+    key:     <span class="st">"products:all"</span>,
+    factory: () =&gt; _products.<span class="fn">GetAllAsync</span>(),
+    ttl:     _ttl); <span class="cm">// 30 min</span>
+
+<span class="cm">// GetById — same pattern, per-item key</span>
+<span class="kw">var</span> item = <span class="kw">await</span> _cache.<span class="fn">GetOrSetAsync</span>(
+    <span class="st">$"products:{id}"</span>,
+    () =&gt; _products.<span class="fn">GetByIdAsync</span>(id), _ttl);</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pp1" class="ppanel" style="display:none">
+    <div class="g2">
+      <div>
+        <div class="card">
+          <h3><span class="ico b">✍️</span>Write-Through — What it does</h3>
+          <p>On every write, update both the DB and cache simultaneously so the cache never serves stale data after a mutation.</p>
+        </div>
+        <div class="flow-row" style="margin-top:16px">
+          <div class="fb"><div class="fi">📩</div><div class="ft">POST /products</div><div class="fs">new item</div></div>
+          <div class="fa">→</div>
+          <div class="fb hi"><div class="fi">🗄️</div><div class="ft">Save to DB</div><div class="fs">CreateAsync()</div></div>
+          <div class="fa">→</div>
+          <div class="fb hi"><div class="fi">💾</div><div class="ft">Update cache</div><div class="fs">SetAsync()</div></div>
+        </div>
+        <div class="alert info" style="margin-top:14px"><span class="ai">💡</span><span>In the sample's <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">Create()</code>, after the DB write the new item's individual key is immediately cached. The list key is invalidated (Pattern 3) so the next GET repopulates it cleanly.</span></div>
+        <div class="alert" style="margin-top:8px;background:rgba(99,179,237,.05);border:1px solid rgba(99,179,237,.2)"><span class="ai">📌</span><span>The Patterns section <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">UpdateProductAsync</code> shows the full write-through: write to DB then call <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">SetAsync</code> on the same key to replace it in-place without waiting for TTL.</span></div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;letter-spacing:.05em;margin-bottom:8px;text-transform:uppercase">In ProductsController.cs — Create()</div>
+        <div class="cb">
+          <div class="ch"><span class="cl" style="color:var(--blue)">Write-Through on Create</span></div>
+          <pre>[<span class="ty">HttpPost</span>]
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; <span class="fn">Create</span>(...)
+{
+    <span class="cm">// Step 1 — write to DB</span>
+    <span class="kw">var</span> created = <span class="kw">await</span> _products.<span class="fn">CreateAsync</span>(p);
+
+<span style="background:rgba(99,179,237,.12);display:block;margin:0 -18px;padding:2px 18px">    <span class="cm">// Step 2 — write-through: cache new item</span>
+    <span class="kw">await</span> _cache.<span class="fn">SetAsync</span>(
+        <span class="st">$"products:{created.Id}"</span>,
+        created, _ttl);</span>
+    ...
+}</pre>
+        </div>
+        <div style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;letter-spacing:.05em;margin:14px 0 8px;text-transform:uppercase">Full update pattern — Patterns section</div>
+        <div class="cb">
+          <div class="ch"><span class="cl" style="color:var(--blue)">UpdateProductAsync() — full write-through</span></div>
+          <pre><span class="cm">// 1. Write to database</span>
+_db.Products.<span class="fn">Update</span>(product);
+<span class="kw">await</span> _db.<span class="fn">SaveChangesAsync</span>();
+
+<span style="background:rgba(99,179,237,.12);display:block;margin:0 -18px;padding:2px 18px"><span class="cm">// 2. Immediately replace in cache</span>
+<span class="kw">await</span> _cache.<span class="fn">SetAsync</span>(
+    <span class="st">$"product:{product.Id}"</span>, product, ttl);</span></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pp2" class="ppanel" style="display:none">
+    <div class="g2">
+      <div>
+        <div class="card">
+          <h3><span class="ico o">🗑️</span>Cache Invalidation — What it does</h3>
+          <p>After any data mutation, delete the affected cache keys. The next read auto-repopulates via Cache-Aside. Two key types must be invalidated: the item key and the collection key.</p>
+        </div>
+        <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
+          <div style="padding:10px 14px;border-radius:6px;background:rgba(237,137,54,.08);border:1px solid rgba(237,137,54,.28);font-size:13px">
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--orange);font-weight:600">Create()</span>
+            <span style="color:var(--muted);margin-left:8px">removes <code style="font-family:'IBM Plex Mono',monospace;font-size:11px">products:all</code> (list is stale)</span>
+          </div>
+          <div style="padding:10px 14px;border-radius:6px;background:rgba(237,137,54,.08);border:1px solid rgba(237,137,54,.28);font-size:13px">
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--orange);font-weight:600">Delete()</span>
+            <span style="color:var(--muted);margin-left:8px">removes item key <em>and</em> list key</span>
+          </div>
+        </div>
+        <div class="alert warn" style="margin-top:12px"><span class="ai">💡</span><span><code style="font-family:'IBM Plex Mono',monospace;font-size:12px">RemoveByPatternAsync("products:*")</code> in <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">RedisCacheService</code> handles bulk invalidation — useful when a delete could affect many cached pages or filters.</span></div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;letter-spacing:.05em;margin-bottom:8px;text-transform:uppercase">Create() — invalidates list</div>
+        <div class="cb">
+          <div class="ch"><span class="cl" style="color:var(--orange)">ProductsController.cs · Create()</span></div>
+          <pre><span class="kw">var</span> created = <span class="kw">await</span> _products.<span class="fn">CreateAsync</span>(p);
+<span class="kw">await</span> _cache.<span class="fn">SetAsync</span>(<span class="st">$"products:{created.Id}"</span>...);
+
+<span style="background:rgba(237,137,54,.12);display:block;margin:0 -18px;padding:2px 18px"><span class="cm">// Invalidate — list now outdated</span>
+<span class="kw">await</span> _cache.<span class="fn">RemoveAsync</span>(<span class="st">"products:all"</span>);</span></pre>
+        </div>
+        <div style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;letter-spacing:.05em;margin:14px 0 8px;text-transform:uppercase">Delete() — invalidates item + list</div>
+        <div class="cb">
+          <div class="ch"><span class="cl" style="color:var(--orange)">ProductsController.cs · Delete()</span></div>
+          <pre><span class="kw">await</span> _products.<span class="fn">DeleteAsync</span>(id);
+
+<span style="background:rgba(237,137,54,.12);display:block;margin:0 -18px;padding:2px 18px"><span class="cm">// Remove item key</span>
+<span class="kw">await</span> _cache.<span class="fn">RemoveAsync</span>(<span class="st">$"products:{id}"</span>);
+<span class="cm">// Remove collection key</span>
+<span class="kw">await</span> _cache.<span class="fn">RemoveAsync</span>(<span class="st">"products:all"</span>);</span></pre>
+        </div>
+        <div style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;letter-spacing:.05em;margin:14px 0 8px;text-transform:uppercase">Bulk removal — RedisCacheService.cs</div>
+        <div class="cb">
+          <div class="ch"><span class="cl" style="color:var(--orange)">RemoveByPatternAsync()</span></div>
+          <pre><span style="background:rgba(237,137,54,.12);display:block;margin:0 -18px;padding:2px 18px"><span class="kw">var</span> keys = _server.<span class="fn">Keys</span>(pattern: pattern).<span class="fn">ToArray</span>();
+<span class="kw">if</span> (keys.Length &gt; <span class="nm">0</span>)
+    <span class="kw">await</span> _db.<span class="fn">KeyDeleteAsync</span>(keys);</span>
+<span class="cm">// e.g. RemoveByPatternAsync("products:*")</span></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pp3" class="ppanel" style="display:none">
+    <div class="g2">
+      <div>
+        <div class="card">
+          <h3><span class="ico p">🔒</span>Distributed Locking — What it does</h3>
+          <p>Prevents cache stampede: when a hot key expires, only ONE request rebuilds it — all others wait 100ms and retry, hitting the freshly populated cache.</p>
+        </div>
+        <div style="margin-top:14px;padding:12px 16px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);font-size:13px;line-height:1.7">
+          Without a lock: 500 concurrent requests on an expired key → <span style="color:var(--red-light);font-weight:600">500 DB hits simultaneously</span>.<br>
+          With a lock: <span style="color:var(--green);font-weight:600">1 request</span> rebuilds, 499 wait 100ms and read from fresh cache.
+        </div>
+        <div class="alert" style="margin-top:12px;background:rgba(183,148,244,.07);border:1px solid rgba(183,148,244,.28)"><span class="ai">💡</span><span><strong>Where it lives:</strong> The Patterns section as <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">GetProductsWithLockAsync()</code>. It extends <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">GetOrSetAsync</code> with a Redis <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">SET NX</code> atomic lock.</span></div>
+        <div class="alert" style="margin-top:8px;background:rgba(99,179,237,.05);border:1px solid rgba(99,179,237,.2)"><span class="ai">📌</span><span>The main sample uses the simpler <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">GetOrSetAsync</code> to keep code clean. Swap in <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">GetProductsWithLockAsync</code> for any high-concurrency endpoint.</span></div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;letter-spacing:.05em;margin-bottom:8px;text-transform:uppercase">Patterns section — full implementation</div>
+        <div class="cb">
+          <div class="ch"><span class="cl" style="color:var(--purple)">GetProductsWithLockAsync()</span></div>
+          <pre><span class="kw">var</span> cached = <span class="kw">await</span> _cache.<span class="fn">GetAsync</span>&lt;...&gt;(cacheKey);
+<span class="kw">if</span> (cached <span class="kw">is not null</span>) <span class="kw">return</span> cached;
+
+<span style="background:rgba(183,148,244,.1);display:block;margin:0 -18px;padding:2px 18px"><span class="cm">// Atomic: only succeeds if key absent</span>
+<span class="kw">var</span> lockAcquired = <span class="kw">await</span> _db.<span class="fn">StringSetAsync</span>(
+    lockKey, <span class="st">"1"</span>,
+    <span class="ty">TimeSpan</span>.<span class="fn">FromSeconds</span>(<span class="nm">10</span>),
+    When.NotExists); <span class="cm">// NX flag</span></span>
+
+<span style="background:rgba(183,148,244,.1);display:block;margin:0 -18px;padding:2px 18px"><span class="kw">if</span> (!lockAcquired) {
+    <span class="kw">await</span> <span class="ty">Task</span>.<span class="fn">Delay</span>(<span class="nm">100</span>); <span class="cm">// wait, retry</span>
+    <span class="kw">return await</span> <span class="fn">GetProductsWithLockAsync</span>();
+}</span>
+
+<span class="kw">try</span> {
+    <span class="kw">var</span> data = <span class="kw">await</span> _db.<span class="fn">GetAllAsync</span>();
+    <span class="kw">await</span> _cache.<span class="fn">SetAsync</span>(cacheKey, data, ttl);
+    <span class="kw">return</span> data;
+} <span class="kw">finally</span> {
+<span style="background:rgba(183,148,244,.1);display:block;margin:0 -18px;padding:2px 18px">    <span class="kw">await</span> _db.<span class="fn">KeyDeleteAsync</span>(lockKey); }</span></pre>
+        </div>
+        <div style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;letter-spacing:.05em;margin:14px 0 8px;text-transform:uppercase">Drop-in in controller</div>
+        <div class="cb">
+          <div class="ch"><span class="cl" style="color:var(--purple)">ProductsController.cs · GetAll()</span></div>
+          <pre><span class="cm" style="opacity:.5">// Before: simple Cache-Aside</span>
+<span class="cm" style="opacity:.5">// var data = await _cache.GetOrSetAsync(...);</span>
+
+<span style="background:rgba(183,148,244,.1);display:block;margin:0 -18px;padding:2px 18px"><span class="cm">// After: distributed lock for high traffic</span>
+<span class="kw">var</span> data = <span class="kw">await</span> <span class="fn">GetProductsWithLockAsync</span>();</span></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="alert ok" style="margin-top:24px"><span class="ai">🗺️</span><span><strong>Quick map:</strong> Cache-Aside lives in <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">RedisCacheService.GetOrSetAsync</code> — called from <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">GetAll</code> &amp; <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">GetById</code>. Write-Through &amp; Invalidation both live in <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">Create</code> &amp; <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">Delete</code>. Distributed Locking is in the Patterns section as an upgrade drop-in.</span></div>
+
+  <div class="brow"><button class="btn out" onclick="go(3)">← Back</button><button class="btn" onclick="go(5)">Next: Local Test →</button></div>
+</div>
+
+<!-- ══ 5 · LOCAL TEST ═════════════════════════════════════════ -->
+<div class="sec" id="s5">
+  <div class="sh">
+    <div class="snum">05</div>
+    <div class="stitle"><h2>Run & Test Locally</h2><p>Verify caching behaviour on your machine before deploying</p></div>
+  </div>
+
+  <div class="card"><h3><span class="ico g">▶️</span>Start Everything</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">BASH · Start App + Redis</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="cm"># Terminal 1 — Start Redis (Docker)</span>
+docker start redis-local
+
+<span class="cm"># Terminal 2 — Start the API</span>
+dotnet run
+<span class="cm"># API: https://localhost:5001</span>
+<span class="cm"># Swagger: https://localhost:5001/swagger</span></pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico b">🧪</span>Test Cache Behaviour with curl</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">BASH · Test Caching</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="cm"># 1st call — Cache MISS (loads from DB, ~200ms)</span>
+curl https://localhost:<span class="nm">5001</span>/api/products
+<span class="cm"># Response: { "source": "cache_or_db", "data": [...] }</span>
+
+<span class="cm"># 2nd call — Cache HIT (served from Redis, ~1ms)</span>
+curl https://localhost:<span class="nm">5001</span>/api/products
+
+<span class="cm"># Create a product (invalidates cache)</span>
+curl <span class="at">-X</span> POST https://localhost:<span class="nm">5001</span>/api/products \
+  <span class="at">-H</span> <span class="st">"Content-Type: application/json"</span> \
+  <span class="at">-d</span> <span class="st">'{"name":"Monitor 4K","price":449.99,"category":"Electronics"}'</span>
+
+<span class="cm"># 3rd call — Cache MISS again (just invalidated)</span>
+curl https://localhost:<span class="nm">5001</span>/api/products</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico r">🔍</span>Inspect Redis Directly (CLI)</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">BASH · Redis CLI Commands</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="cm"># Connect to Redis CLI</span>
+docker exec <span class="at">-it</span> redis-local redis-cli
+
+<span class="cm"># List all keys in the cache</span>
+KEYS *
+
+<span class="cm"># Get a specific cached value</span>
+GET ProductCacheApi:products:all
+
+<span class="cm"># Check remaining TTL (seconds)</span>
+TTL ProductCacheApi:products:all
+
+<span class="cm"># Check memory usage</span>
+INFO memory
+
+<span class="cm"># Delete a key manually</span>
+DEL ProductCacheApi:products:all
+
+<span class="cm"># Monitor all Redis commands in real time</span>
+MONITOR</pre>
+    </div>
+  </div>
+
+  <div class="alert ok"><span class="ai">✅</span><span><strong>Confirm caching works:</strong> Call GET /api/products twice and watch the logs. You should see <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">Cache MISS</code> on the first call and <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">Cache HIT</code> on the second — and the second response will be noticeably faster.</span></div>
+
+  <div class="brow"><button class="btn out" onclick="go(4)">← Back</button><button class="btn" onclick="go(6)">Next: Azure Deploy →</button></div>
+</div>
+
+<!-- ══ 6 · AZURE DEPLOY ═══════════════════════════════════════ -->
+<div class="sec" id="s6">
+  <div class="sh">
+    <div class="snum">06</div>
+    <div class="stitle"><h2>Deploy to Azure</h2><p>Azure App Service + Azure Cache for Redis — production setup</p></div>
+  </div>
+
+  <div class="card"><h3><span class="ico r">☁️</span>Step 1 — Create Azure Cache for Redis</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">BASH · Azure CLI</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="cm"># Login to Azure</span>
+az login
+
+<span class="cm"># Create resource group</span>
+az group create <span class="at">--name</span> ProductCacheRG <span class="at">--location</span> eastus
+
+<span class="cm"># Create Azure Cache for Redis (Basic C0 — lowest cost)</span>
+az redis create \
+  <span class="at">--resource-group</span> ProductCacheRG \
+  <span class="at">--name</span> productcache-yourname \
+  <span class="at">--location</span> eastus \
+  <span class="at">--sku</span> Basic \
+  <span class="at">--vm-size</span> C0
+
+<span class="cm"># Get the primary connection string</span>
+az redis list-keys \
+  <span class="at">--resource-group</span> ProductCacheRG \
+  <span class="at">--name</span> productcache-yourname</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico g">🚀</span>Step 2 — Deploy API to Azure App Service</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">BASH · App Service Deploy</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="cm"># Create App Service plan (Free tier)</span>
+az appservice plan create \
+  <span class="at">--name</span> ProductCachePlan \
+  <span class="at">--resource-group</span> ProductCacheRG \
+  <span class="at">--sku</span> F1 <span class="at">--is-linux</span>
+
+<span class="cm"># Create Web App (.NET 8)</span>
+az webapp create \
+  <span class="at">--name</span> productcacheapi-yourname \
+  <span class="at">--resource-group</span> ProductCacheRG \
+  <span class="at">--plan</span> ProductCachePlan \
+  <span class="at">--runtime</span> <span class="st">"DOTNETCORE:8.0"</span>
+
+<span class="cm"># Set Redis connection string as App Setting (secure)</span>
+az webapp config appsettings set \
+  <span class="at">--name</span> productcacheapi-yourname \
+  <span class="at">--resource-group</span> ProductCacheRG \
+  <span class="at">--settings</span> <span class="st">"ConnectionStrings__Redis=productcache-yourname.redis.cache.windows.net:6380,password=YOUR_KEY,ssl=True,abortConnect=False"</span>
+
+<span class="cm"># Build and deploy</span>
+dotnet publish <span class="at">-c</span> Release <span class="at">-o</span> ./publish
+az webapp deployment source config-zip \
+  <span class="at">--src</span> ./publish.zip \
+  <span class="at">--name</span> productcacheapi-yourname \
+  <span class="at">--resource-group</span> ProductCacheRG</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico o">🔄</span>Step 3 — Update appsettings.Production.json</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">JSON · appsettings.Production.json</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre>{
+  <span class="at">"ConnectionStrings"</span>: {
+    <span class="cm">// Read from Azure App Settings at runtime — never hardcode!</span>
+    <span class="at">"Redis"</span>: <span class="st">""</span>
+  }
+}
+
+<span class="cm">// The actual value is injected by Azure App Settings:</span>
+<span class="cm">// productcache-yourname.redis.cache.windows.net:6380,</span>
+<span class="cm">// password=PRIMARY_KEY,ssl=True,abortConnect=False</span></pre>
+    </div>
+  </div>
+
+  <div class="alert warn"><span class="ai">⚠️</span><span><strong>SSL required on Azure:</strong> Azure Cache for Redis enforces SSL on port 6380. Always include <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">ssl=True,abortConnect=False</code> in the connection string. Local Docker uses port 6379 without SSL.</span></div>
+
+  <div class="card"><h3><span class="ico b">🔁</span>GitHub Actions CI/CD (Recommended)</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">YAML · .github/workflows/deploy.yml</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="at">name:</span> Deploy Redis Cache API
+<span class="at">on:</span>
+  <span class="at">push:</span>
+    <span class="at">branches:</span> [ main ]
+<span class="at">jobs:</span>
+  <span class="at">deploy:</span>
+    <span class="at">runs-on:</span> ubuntu-latest
+    <span class="at">steps:</span>
+      - <span class="at">uses:</span> actions/checkout@v4
+      - <span class="at">uses:</span> actions/setup-dotnet@v4
+        <span class="at">with:</span>
+          <span class="at">dotnet-version:</span> <span class="st">'8.0.x'</span>
+      - <span class="at">run:</span> dotnet publish -c Release -o ./publish
+      - <span class="at">uses:</span> azure/webapps-deploy@v3
+        <span class="at">with:</span>
+          <span class="at">app-name:</span> productcacheapi-yourname
+          <span class="at">publish-profile:</span> ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          <span class="at">package:</span> ./publish</pre>
+    </div>
+  </div>
+
+  <div class="brow"><button class="btn out" onclick="go(5)">← Back</button><button class="btn" onclick="go(7)">Next: Utilize →</button></div>
+</div>
+
+<!-- ══ 8 · UTILIZE ════════════════════════════════════════════ -->
+<div class="sec" id="s7">
+  <div class="sh">
+    <div class="snum">07</div>
+    <div class="stitle"><h2>How to Utilize Redis Caching</h2><p>Advanced usages beyond basic get/set</p></div>
+  </div>
+
+  <div class="card"><h3><span class="ico r">🏷️</span>Session Storage — Replace In-Memory Sessions</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">C# · Session Setup</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="cm">// Program.cs — add distributed session backed by Redis</span>
+builder.Services.<span class="fn">AddStackExchangeRedisCache</span>(o =>
+    o.Configuration = builder.Configuration.<span class="fn">GetConnectionString</span>(<span class="st">"Redis"</span>));
+
+builder.Services.<span class="fn">AddSession</span>(options =>
+{
+    options.IdleTimeout = <span class="ty">TimeSpan</span>.<span class="fn">FromMinutes</span>(<span class="nm">30</span>);
+    options.Cookie.HttpOnly = <span class="kw">true</span>;
+    options.Cookie.IsEssential = <span class="kw">true</span>;
+});
+
+<span class="cm">// In a controller</span>
+<span class="kw">public</span> <span class="ty">IActionResult</span> <span class="fn">Login</span>(<span class="ty">LoginDto</span> dto)
+{
+    <span class="cm">// Store user data in Redis-backed session</span>
+    HttpContext.Session.<span class="fn">SetString</span>(<span class="st">"UserId"</span>, userId);
+    HttpContext.Session.<span class="fn">SetString</span>(<span class="st">"Role"</span>, <span class="st">"Admin"</span>);
+    <span class="kw">return</span> Ok();
+}</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico o">🔢</span>Rate Limiting — Protect Your API</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">C# · Rate Limiter</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="kw">bool</span>&gt; <span class="fn">IsRateLimitedAsync</span>(<span class="kw">string</span> clientIp, <span class="kw">int</span> maxReqs = <span class="nm">100</span>)
+{
+    <span class="kw">var</span> key     = <span class="st">$"ratelimit:{clientIp}:{DateTime.UtcNow:yyyyMMddHHmm}"</span>;
+    <span class="kw">var</span> current = <span class="kw">await</span> _db.<span class="fn">StringIncrementAsync</span>(key);
+
+    <span class="kw">if</span> (current == <span class="nm">1</span>)  <span class="cm">// first request in this minute</span>
+        <span class="kw">await</span> _db.<span class="fn">KeyExpireAsync</span>(key, <span class="ty">TimeSpan</span>.<span class="fn">FromMinutes</span>(<span class="nm">1</span>));
+
+    <span class="kw">return</span> current &gt; maxReqs;  <span class="cm">// true = blocked</span>
+}</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico g">📊</span>Response Caching Middleware — Zero-Code Caching</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">C# · Response Caching</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="cm">// Program.cs</span>
+builder.Services.<span class="fn">AddResponseCaching</span>();
+app.<span class="fn">UseResponseCaching</span>();
+
+<span class="cm">// On controller action — cache entire HTTP response</span>
+[<span class="ty">HttpGet</span>]
+[<span class="ty">ResponseCache</span>(Duration = <span class="nm">300</span>, VaryByQueryKeys = <span class="kw">new</span>[] { <span class="st">"page"</span>, <span class="st">"size"</span> })]
+<span class="kw">public async</span> <span class="ty">Task</span>&lt;<span class="ty">IActionResult</span>&gt; <span class="fn">GetProducts</span>(<span class="kw">int</span> page = <span class="nm">1</span>, <span class="kw">int</span> size = <span class="nm">20</span>)
+{
+    <span class="cm">// Response is cached for 300s, varies by page/size query params</span>
+    <span class="kw">var</span> data = <span class="kw">await</span> _productService.<span class="fn">GetPagedAsync</span>(page, size);
+    <span class="kw">return</span> Ok(data);
+}</pre>
+    </div>
+  </div>
+
+  <div class="card"><h3><span class="ico b">📡</span>Pub/Sub — Real-time Events via Redis</h3>
+    <div class="cb" style="margin-top:10px">
+      <div class="ch"><span class="cl">C# · Pub / Sub</span><button class="cpbtn" onclick="cp(this)">Copy</button></div>
+      <pre><span class="cm">// Publisher — notify other instances when cache invalidated</span>
+<span class="kw">var</span> pub = _mux.<span class="fn">GetSubscriber</span>();
+<span class="kw">await</span> pub.<span class="fn">PublishAsync</span>(<span class="st">"cache:invalidate"</span>, <span class="st">"products:all"</span>);
+
+<span class="cm">// Subscriber — listen in a background service</span>
+<span class="kw">var</span> sub = _mux.<span class="fn">GetSubscriber</span>();
+<span class="kw">await</span> sub.<span class="fn">SubscribeAsync</span>(<span class="st">"cache:invalidate"</span>, <span class="kw">async</span> (channel, key) =>
+{
+    _logger.<span class="fn">LogInformation</span>(<span class="st">"Invalidating key: {Key}"</span>, key);
+    <span class="kw">await</span> _cache.<span class="fn">RemoveAsync</span>(key!);
+});</pre>
+    </div>
+  </div>
+
+  <div class="brow"><button class="btn out" onclick="go(6)">← Back</button><button class="btn" onclick="go(8)">Next: Best Practices →</button></div>
+</div>
+
+<!-- ══ 9 · BEST PRACTICES ═════════════════════════════════════ -->
+<div class="sec" id="s8">
+  <div class="sh">
+    <div class="snum">08</div>
+    <div class="stitle"><h2>Best Practices</h2><p>Production checklist — what separates great caching from broken caching</p></div>
+  </div>
+
+  <div class="g2">
+    <div class="card"><h3><span class="ico r">🔑</span>Key Naming Convention</h3><p>Use <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">entity:id:qualifier</code> format. Always use an <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">InstanceName</code> prefix in config to namespace keys across apps.</p></div>
+    <div class="card"><h3><span class="ico o">⏰</span>Set Meaningful TTLs</h3><p>Never cache without a TTL. Static data (30–60 min), user sessions (15–30 min), rate limit counters (60 sec). Avoid infinite TTLs.</p></div>
+    <div class="card"><h3><span class="ico g">🛡️</span>Fail-Open on Redis Errors</h3><p>If Redis is unavailable, fall back to the database — never let cache failures break your API. Always wrap Redis calls in try/catch.</p></div>
+    <div class="card"><h3><span class="ico b">🔄</span>Invalidate on Write</h3><p>Always remove affected cache keys after every CREATE, UPDATE, DELETE operation. Stale data is worse than a cache miss.</p></div>
+  </div>
+
+  <div class="card">
+    <h3>Production Checklist</h3>
+    <table class="tbl">
+      <tr><th></th><th>Practice</th><th>Why it matters</th></tr>
+      <tr><td><span class="tag g">✓</span></td><td>Use <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">abortConnect=False</code></td><td>App starts even if Redis is temporarily unavailable</td></tr>
+      <tr><td><span class="tag g">✓</span></td><td>Set <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">InstanceName</code> prefix</td><td>Isolates keys between environments and apps</td></tr>
+      <tr><td><span class="tag g">✓</span></td><td>Register as <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">Singleton</code></td><td><code style="font-family:'IBM Plex Mono',monospace;font-size:12px">IConnectionMultiplexer</code> is thread-safe and expensive to create</td></tr>
+      <tr><td><span class="tag g">✓</span></td><td>Fail-open pattern</td><td>Redis outage should never take down your entire API</td></tr>
+      <tr><td><span class="tag g">✓</span></td><td>SSL on Azure (port 6380)</td><td>Encrypts data in transit — always on in production</td></tr>
+      <tr><td><span class="tag g">✓</span></td><td>Log cache HIT / MISS</td><td>Monitor cache hit ratio — target &gt;80% hit rate</td></tr>
+      <tr><td><span class="tag g">✓</span></td><td>Compress large values</td><td>For objects &gt;1KB use <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">GZip</code> before storing in Redis</td></tr>
+      <tr><td><span class="tag g">✓</span></td><td>Use <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">GetOrSetAsync</code> pattern</td><td>Atomic check-and-set prevents duplicate DB calls on concurrent misses</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>Key Sizing & Eviction Policy</h3>
+    <table class="tbl">
+      <tr><th>Azure SKU</th><th>Memory</th><th>Best For</th><th>Cost</th></tr>
+      <tr><td><span class="tag r">Basic C0</span></td><td>250 MB</td><td>Dev / Testing</td><td>~$16/mo</td></tr>
+      <tr><td><span class="tag o">Basic C1</span></td><td>1 GB</td><td>Small APIs</td><td>~$55/mo</td></tr>
+      <tr><td><span class="tag b">Standard C1</span></td><td>1 GB + replication</td><td>Production</td><td>~$110/mo</td></tr>
+      <tr><td><span class="tag g">Premium P1</span></td><td>6 GB + clustering</td><td>High scale</td><td>~$320/mo</td></tr>
+    </table>
+    <p style="margin-top:10px;font-size:13px;color:var(--muted)">Set eviction policy to <code style="font-family:'IBM Plex Mono',monospace;font-size:12px">allkeys-lru</code> in Azure Portal → Redis → Advanced Settings. This evicts least-recently-used keys when memory is full.</p>
+  </div>
+
+  <div class="alert ok"><span class="ai">🎉</span><span><strong>You're production-ready!</strong> You now have a complete .NET Core Redis caching layer — generic service interface, Cache-Aside pattern, write-through, invalidation, distributed locking, Azure deployment, and CI/CD. Industry-standard from day one.</span></div>
+
+  <div class="brow"><button class="btn out" onclick="go(7)">← Back</button><button class="btn" onclick="go(0)">↑ Back to Top</button></div>
+</div>
+
+</div><!-- /wrap -->
+
+<div class="footer">Redis Caching · .NET Core 8 · Azure Cache for Redis · Complete Industry Guide</div>
+
+<script>
+  const total = 9;
+  const btns  = document.querySelectorAll('.nb');
+
+  function go(i) {
+    document.querySelectorAll('.sec').forEach((s,j) => s.classList.toggle('on', j===i));
+    btns.forEach((b,j) => b.classList.toggle('on', j===i));
+    document.getElementById('pg').style.width = ((i+1)/total*100)+'%';
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+
+  function cp(btn) {
+    const txt = btn.closest('.cb').querySelector('pre').innerText;
+    navigator.clipboard.writeText(txt).then(() => {
+      btn.textContent = 'Copied!'; btn.classList.add('ok');
+      setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('ok'); }, 2000);
+    });
+  }
+
+  /* ── Pattern tab switcher inside tab 5b ── */
+  const COLORS = [
+    { fg:'var(--green)',  bg:'rgba(72,187,120,.12)',  border:'rgba(72,187,120,.35)'  },
+    { fg:'var(--blue)',   bg:'rgba(99,179,237,.12)',   border:'rgba(99,179,237,.35)'  },
+    { fg:'var(--orange)', bg:'rgba(237,137,54,.12)',   border:'rgba(237,137,54,.35)'  },
+    { fg:'var(--purple)', bg:'rgba(183,148,244,.12)',  border:'rgba(183,148,244,.35)' },
+  ];
+
+  function pt(idx) {
+    /* show/hide panels */
+    [0,1,2,3].forEach(i => {
+      const panel = document.getElementById('pp'+i);
+      if (panel) panel.style.display = i === idx ? '' : 'none';
+    });
+    /* restyle tabs */
+    document.querySelectorAll('.ptab').forEach((btn, i) => {
+      const c = COLORS[i];
+      if (i === idx) {
+        btn.style.background = c.bg;
+        btn.style.border     = '1px solid ' + c.border;
+        btn.style.color      = c.fg;
+      } else {
+        btn.style.background = 'var(--surface)';
+        btn.style.border     = '1px solid var(--border)';
+        btn.style.color      = 'var(--muted)';
+      }
+    });
+  }
+</script>
+</body>
+</html>
